@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptPulse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FCF3F6; --surface:#FFFFFF; --ink:#3B2036; --muted:#7A5C71; --line:#F0DCE5;
+  --accent:#A8407F; --accent-soft:#F8E3EE; --on-accent:#FFFFFF;
+  --ok:#3C8A74; --ok-soft:#E0F3EC; --warn:#A8670F; --warn-soft:#FDEFD6; --bad:#C6343F; --bad-soft:#FBE1E3;
+  --track:#F5E6ED; --shadow:0 10px 28px -14px rgba(168,64,127,.35);
+  --display:"Fraunces",Georgia,"Times New Roman",serif;
+  --body:"Figtree","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#201320; --surface:#2C1B2B; --ink:#F6E7EF; --muted:#BFA2B6; --line:#442A43;
+    --accent:#E88DBF; --accent-soft:#4A2943; --on-accent:#2A1226;
+    --ok:#6FD0B0; --ok-soft:#1D3B35; --warn:#F0BC62; --warn-soft:#41311A; --bad:#FF8A8F; --bad-soft:#4A2328;
+    --track:#3D2639; --shadow:0 10px 28px -14px rgba(0,0,0,.6);
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(900px 500px at 85% -10%,var(--accent-soft),transparent 70%),var(--bg);background-attachment:fixed;color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100%}
+.side{padding:28px 20px;border-right:1px solid var(--line);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:32px}
+.brand{font-family:var(--display);font-weight:600;font-size:24px;letter-spacing:-.01em}
+.brand small{display:block;font-family:var(--body);font-weight:400;font-size:13px;color:var(--muted);letter-spacing:0;margin-top:2px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{background:none;border:0;text-align:left;padding:10px 16px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:500;}
+.nav button:hover{color:var(--ink);background:var(--surface)}
+.nav button[aria-selected="true"]{color:var(--accent);background:var(--accent-soft);font-weight:600}
+.conn{margin-top:auto;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--ok)} .dot.off{background:var(--bad)}
+
+main{padding:36px clamp(20px,4vw,56px) 64px;max-width:1080px;width:100%}
+h1{font-family:var(--display);font-size:clamp(28px,3.4vw,38px);letter-spacing:-.01em;margin:0 0 6px;font-weight:600}
+h2{font-family:var(--display);font-size:19px;margin:0 0 14px;font-weight:700;letter-spacing:-.01em}
+.lead{color:var(--muted);margin:0 0 28px;max-width:62ch}
+.panel{display:none} .panel.active{display:block}
+
+.banner{display:none;background:var(--bad-soft);color:var(--bad);border:1px solid var(--bad);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-weight:500}
+.banner.show{display:block}
+
+/* Quota meters */
+.meters{box-shadow:var(--shadow);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:22px}
+.meter{padding:20px 24px;border-bottom:1px solid var(--line)}
+.meter:last-child{border-bottom:0}
+.m-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.m-name{font-family:var(--display);font-weight:700;font-size:18px}
+.m-team{color:var(--muted);font-size:14px;margin-left:8px;font-family:var(--body);font-weight:400}
+.badge{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px}
+.badge.ok{background:var(--ok-soft);color:var(--ok)} .badge.warn{background:var(--warn-soft);color:var(--warn)} .badge.bad{background:var(--bad-soft);color:var(--bad)}
+.badge.off{background:var(--track);color:var(--muted)}
+.track{position:relative;height:16px;background:var(--track);border-radius:999px;margin:16px 0 8px;overflow:visible}
+.fill{height:100%;border-radius:999px;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.fill.ok{background:var(--ok)} .fill.warn{background:var(--warn)} .fill.bad{background:var(--bad)}
+.tick{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.35;border-radius:1px}
+.tick-80{left:80%}
+.tick-label{position:absolute;top:20px;left:80%;transform:translateX(-50%);font-size:11px;color:var(--muted)}
+.m-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:18px}
+.m-foot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.summary{display:flex;gap:28px;flex-wrap:wrap;margin:0 0 20px;color:var(--muted)}
+.summary b{font-family:var(--display);font-size:26px;color:var(--ink);margin-right:6px;font-variant-numeric:tabular-nums}
+
+/* Tables & forms */
+.card{box-shadow:var(--shadow);background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:22px 24px;margin-bottom:24px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+.empty{color:var(--muted);padding:18px 4px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+
+form.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+label{display:flex;flex-direction:column;gap:6px;font-weight:500;font-size:14px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 14px;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.span2{grid-column:1/-1}
+.btn{background:var(--accent);color:var(--on-accent);border:0;border-radius:999px;padding:10px 22px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.08)} .btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--bg);filter:none}
+.btn.small{padding:6px 14px;font-size:13px}
+
+.models{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.model{box-shadow:var(--shadow);background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px 20px}
+.model .prov{color:var(--muted);font-size:13px}
+.model .mn{font-family:var(--display);font-weight:700;font-size:20px;margin:2px 0 10px}
+
+/* Chat */
+.chat{box-shadow:var(--shadow);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:22px;height:min(640px,calc(100vh - 220px));min-height:420px}
+.chat-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--line)}
+.chat-top label{flex-direction:row;align-items:center;gap:8px;font-weight:500}
+.chat-top input[type=text]{width:190px;padding:6px 10px;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;padding:2px;gap:2px}
+.seg button{background:none;border:0;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;color:var(--muted);font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.spacer{flex:1}
+.log{flex:1;overflow-y:auto;padding:20px 18px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:78%;padding:10px 14px;border-radius:22px;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-bottom-right-radius:6px}
+.msg.bot{align-self:flex-start;background:var(--accent-soft);border-bottom-left-radius:6px}
+.msg.err{background:var(--bad-soft);color:var(--bad)}
+.msg.typing::after{content:"";display:inline-block;width:7px;height:15px;margin-left:3px;vertical-align:-2px;background:var(--muted);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.hints{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 12px}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.composer{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
+.composer input{flex:1}
+
+.toast{position:fixed;bottom:24px;right:24px;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:500;opacity:0;transform:translateY(8px);pointer-events:none;transition:.25s;max-width:340px;z-index:10}
+.toast.show{opacity:1;transform:none}
+.toast.err{background:var(--bad);color:#fff}
+
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 20px;border-right:0;border-bottom:1px solid var(--line)}
+  .nav{flex-direction:row;flex-wrap:wrap;width:100%;order:3}
+  
+  .conn{margin:0 0 0 auto}
+  form.grid{grid-template-columns:1fr}
+  .msg{max-width:92%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">PromptPulse<small>NovaStack · consommation IA</small></div>
+    <nav class="nav" role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="dash" aria-selected="true">Quotas du mois</button>
+      <button role="tab" data-tab="usage" aria-selected="false">Utilisations</button>
+      <button role="tab" data-tab="models" aria-selected="false">Modèles</button>
+      <button role="tab" data-tab="ai" aria-selected="false">Assistant IA</button>
+    </nav>
+    <div class="conn"><span class="dot" id="dot"></span><span id="connText">Connexion…</span></div>
+  </aside>
+
+  <main>
+    <div class="banner" id="banner" role="alert"></div>
+
+    <!-- Quotas -->
+    <section class="panel active" id="tab-dash">
+      <h1>Quotas du mois</h1>
+      <p class="lead">Consommation cumulée (tokens d’entrée et de sortie) de chaque ingénieur pour le mois en cours.</p>
+      <div class="summary" id="summary"></div>
+      <div class="meters" id="meters"><div class="empty">Chargement…</div></div>
+    </section>
+
+    <!-- Utilisations -->
+    <section class="panel" id="tab-usage">
+      <h1>Utilisations</h1>
+      <p class="lead">Enregistrez une nouvelle utilisation et consultez l’historique.</p>
+
+      <div class="card">
+        <h2>Enregistrer une utilisation</h2>
+        <form class="grid" id="usageForm">
+          <label>Ingénieur<select id="fEng" required></select></label>
+          <label>Modèle<select id="fModel" required></select></label>
+          <label>Tokens d’entrée<input type="number" id="fIn" min="0" step="1" required placeholder="1000"></label>
+          <label>Tokens de sortie<input type="number" id="fOut" min="0" step="1" required placeholder="500"></label>
+          <label class="span2">Objet<input type="text" id="fPurpose" required placeholder="Revue de code"></label>
+          <div class="span2"><button class="btn" type="submit" id="fSubmit">Enregistrer</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <h2 style="margin:0">Historique</h2>
+          <label style="flex-direction:row;align-items:center;gap:8px">Ingénieur
+            <select id="filterEng" style="width:auto"><option value="">Tous</option></select>
+          </label>
+        </div>
+        <div class="table-wrap" id="usageTable"></div>
+      </div>
+    </section>
+
+    <!-- Modèles -->
+    <section class="panel" id="tab-models">
+      <h1>Modèles</h1>
+      <p class="lead">Modèles d’IA disponibles chez NovaStack.</p>
+      <div class="models" id="modelsGrid"></div>
+    </section>
+
+    <!-- Assistant -->
+    <section class="panel" id="tab-ai">
+      <h1>Assistant IA</h1>
+      <p class="lead">Posez une question sur la consommation. Les chiffres sont lus en direct dans la base via l’outil MCP.</p>
+      <div class="chat">
+        <div class="chat-top">
+          <div class="seg" role="group" aria-label="Mode de réponse">
+            <button type="button" id="modeAsk" aria-pressed="false">Réponse complète</button>
+            <button type="button" id="modeStream" aria-pressed="true">Streaming</button>
+          </div>
+          <span class="spacer"></span>
+          <label>Conversation <input type="text" id="convId" aria-label="Identifiant de conversation"></label>
+          <button class="btn ghost small" type="button" id="newConv">Nouvelle conversation</button>
+        </div>
+        <div class="log" id="log" aria-live="polite"></div>
+        <div class="hints" id="hints">
+          <button class="chip" type="button">How many tokens has Nour Ben Salem used this month?</button>
+          <button class="chip" type="button">And how many tokens does she have left?</button>
+          <button class="chip" type="button">What is Meriem Jlassi’s quota status?</button>
+          <button class="chip" type="button">My name is Sami. Remember it.</button>
+        </div>
+        <form class="composer" id="composer">
+          <input type="text" id="q" placeholder="Votre question…" autocomplete="off" required aria-label="Question">
+          <button class="btn" type="submit" id="send">Envoyer</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// Servi depuis Spring Boot (src/main/resources/static) : même origine, pas de CORS.
+// Ouvert directement en fichier : on cible localhost:8080 (CORS requis côté serveur).
+const BASE = location.protocol === "file:" ? "http://localhost:8080" : "";
+const nf = new Intl.NumberFormat("fr-FR");
+const $ = (s) => document.querySelector(s);
+const state = { engineers: [], models: [], usages: [], quotas: {}, mode: "stream", busy: false };
+
+/* ---------- Utilitaires ---------- */
+const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== null) return o[k]; return undefined; };
+const label = (v) => (v && typeof v === "object") ? (pick(v, "fullName", "full_name", "modelName", "name") ?? "") : (v ?? "");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(path, opts = {}) {
+  let res;
+  try {
+    res = await fetch(BASE + path, { headers: { "Content-Type": "application/json" }, ...opts });
+  } catch (e) {
+    setConn(false); throw new Error("Serveur injoignable. Vérifiez que PromptPulse tourne sur le port 8080.");
+  }
+  setConn(true);
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok) {
+    const msg = (data && typeof data === "object" && (data.message || data.error || data.detail)) || (typeof data === "string" && data) || ("Erreur " + res.status);
+    const err = new Error(msg); err.status = res.status; throw err;
+  }
+  return data;
+}
+
+function setConn(ok) {
+  $("#dot").className = "dot " + (ok ? "on" : "off");
+  $("#connText").textContent = ok ? "API connectée" : "API injoignable";
+  const b = $("#banner");
+  if (ok) b.classList.remove("show");
+  else { b.textContent = "Impossible de joindre l’API. Démarrez PromptPulse puis rechargez la page."; b.classList.add("show"); }
+}
+
+let toastTimer;
+function toast(msg, isErr = false) {
+  const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3600);
+}
+
+/* ---------- Normalisation (tolère de légères différences de noms de champs) ---------- */
+const normEng = (e) => ({ id: pick(e, "id"), name: pick(e, "fullName", "full_name", "name") ?? "—", team: pick(e, "team") ?? "", limit: Number(pick(e, "monthlyTokenLimit", "monthly_token_limit", "limit") ?? 0), active: pick(e, "active") !== false });
+const normModel = (m) => ({ id: pick(m, "id"), provider: pick(m, "provider") ?? "", name: pick(m, "modelName", "model_name", "name") ?? "—", active: pick(m, "active") !== false });
+const normUsage = (u) => ({
+  id: pick(u, "id"), engineer: label(pick(u, "engineerName", "engineer", "fullName")), model: label(pick(u, "modelName", "model")),
+  input: Number(pick(u, "inputTokens", "input_tokens") ?? 0), output: Number(pick(u, "outputTokens", "output_tokens") ?? 0),
+  purpose: pick(u, "purpose") ?? "", date: pick(u, "usedAt", "used_at", "date")
+});
+function normQuota(q, eng) {
+  const limit = Number(pick(q, "monthlyTokenLimit", "monthlyLimit", "quota", "limit", "tokenLimit") ?? eng.limit ?? 0);
+  let consumed = pick(q, "consumedTokens", "consumed", "tokensConsumed", "totalTokens", "usedTokens");
+  const pctRaw = pick(q, "usagePercentage", "usagePercent", "percentage", "percent");
+  if (consumed === undefined && pctRaw !== undefined) consumed = Math.round(Number(pctRaw) * limit / 100);
+  consumed = Number(consumed ?? 0);
+  const remaining = Number(pick(q, "remainingTokens", "remaining", "remainingQuota") ?? Math.max(limit - consumed, 0));
+  const percent = limit > 0 ? (consumed / limit) * 100 : 0;
+  const level = percent >= 100 ? "bad" : percent >= 80 ? "warn" : "ok";
+  return { consumed, limit, remaining, percent, level };
+}
+const LEVEL_TEXT = { ok: "Normal", warn: "Proche de la limite", bad: "Quota atteint" };
+
+const fmtDate = (d) => { if (!d) return "—"; const x = new Date(d); return isNaN(x) ? String(d) : x.toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); };
+
+/* ---------- Rendu : quotas ---------- */
+async function loadQuotas() {
+  const list = state.engineers;
+  const results = await Promise.all(list.map(async (e) => {
+    try { return [e.id, normQuota(await api(`/api/engineers/${e.id}/quota`), e)]; }
+    catch { return [e.id, null]; }
+  }));
+  state.quotas = Object.fromEntries(results);
+  renderMeters();
+}
+
+function renderMeters() {
+  const box = $("#meters");
+  if (!state.engineers.length) { box.innerHTML = '<div class="empty">Aucun ingénieur. Ajoutez des données dans la base puis rechargez.</div>'; $("#summary").innerHTML = ""; return; }
+  let total = 0, near = 0, reached = 0;
+  box.innerHTML = state.engineers.map((e) => {
+    const q = state.quotas[e.id];
+    if (!q) return `<div class="meter"><div class="m-head"><span class="m-name">${esc(e.name)}<span class="m-team">${esc(e.team)}</span></span><span class="badge off">Indisponible</span></div></div>`;
+    total += q.consumed; if (q.level === "warn") near++; if (q.level === "bad") reached++;
+    const w = Math.min(q.percent, 100).toFixed(1);
+    return `<div class="meter">
+      <div class="m-head"><span class="m-name">${esc(e.name)}<span class="m-team">${esc(e.team)}</span></span>
+        <span class="badge ${q.level}">${LEVEL_TEXT[q.level]}</span></div>
+      <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(q.percent)}" aria-label="Quota de ${esc(e.name)}">
+        <div class="fill ${q.level}" style="width:${w}%"></div><span class="tick tick-80"></span><span class="tick-label">80 %</span>
+      </div>
+      <div class="m-foot">
+        <span><b>${nf.format(q.consumed)}</b> / ${nf.format(q.limit)} tokens (<b>${q.percent.toFixed(1).replace(".", ",")} %</b>)</span>
+        <span>Restant : <b>${nf.format(q.remaining)}</b></span>
+      </div></div>`;
+  }).join("");
+  $("#summary").innerHTML = `<span><b>${nf.format(total)}</b>tokens ce mois</span><span><b>${near}</b>proche${near > 1 ? "s" : ""} de la limite</span><span><b>${reached}</b>quota${reached > 1 ? "s" : ""} atteint${reached > 1 ? "s" : ""}</span>`;
+}
+
+/* ---------- Rendu : utilisations, modèles, formulaire ---------- */
+function renderUsages() {
+  const f = $("#filterEng").value;
+  const rows = state.usages.filter((u) => !f || u.engineer === f).sort((a, b) => new Date(b.date) - new Date(a.date) || b.id - a.id);
+  $("#usageTable").innerHTML = rows.length ? `<table><thead><tr><th>Date</th><th>Ingénieur</th><th>Modèle</th><th class="num">Entrée</th><th class="num">Sortie</th><th class="num">Total</th><th>Objet</th></tr></thead><tbody>` +
+    rows.map((u) => `<tr><td>${esc(fmtDate(u.date))}</td><td>${esc(u.engineer)}</td><td>${esc(u.model)}</td><td class="num">${nf.format(u.input)}</td><td class="num">${nf.format(u.output)}</td><td class="num"><b>${nf.format(u.input + u.output)}</b></td><td>${esc(u.purpose)}</td></tr>`).join("") + `</tbody></table>`
+    : '<div class="empty">Aucune utilisation enregistrée. Utilisez le formulaire ci-dessus pour en ajouter une.</div>';
+}
+
+function renderModels() {
+  $("#modelsGrid").innerHTML = state.models.length ? state.models.map((m) =>
+    `<div class="model"><div class="prov">${esc(m.provider)}</div><div class="mn">${esc(m.name)}</div><span class="badge ${m.active ? "ok" : "off"}">${m.active ? "Actif" : "Inactif"}</span></div>`).join("")
+    : '<div class="empty">Aucun modèle trouvé.</div>';
+}
+
+function fillSelects() {
+  $("#fEng").innerHTML = state.engineers.map((e) => `<option value="${e.id}">${esc(e.name)}${e.active ? "" : " (inactif)"}</option>`).join("");
+  $("#fModel").innerHTML = state.models.map((m) => `<option value="${m.id}">${esc(m.name)} — ${esc(m.provider)}</option>`).join("");
+  const cur = $("#filterEng").value;
+  $("#filterEng").innerHTML = '<option value="">Tous</option>' + state.engineers.map((e) => `<option value="${esc(e.name)}">${esc(e.name)}</option>`).join("");
+  $("#filterEng").value = cur;
+}
+
+async function loadAll() {
+  try {
+    const [engs, models, usages] = await Promise.all([api("/api/engineers"), api("/api/models"), api("/api/usages")]);
+    state.engineers = (engs || []).map(normEng); state.models = (models || []).map(normModel); state.usages = (usages || []).map(normUsage);
+    fillSelects(); renderModels(); renderUsages(); await loadQuotas();
+  } catch (e) { $("#meters").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+$("#filterEng").addEventListener("change", renderUsages);
+
+$("#usageForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const btn = $("#fSubmit"); btn.disabled = true;
+  try {
+    await api("/api/usages", { method: "POST", body: JSON.stringify({
+      engineerId: Number($("#fEng").value), modelId: Number($("#fModel").value),
+      inputTokens: Number($("#fIn").value), outputTokens: Number($("#fOut").value), purpose: $("#fPurpose").value.trim()
+    }) });
+    toast("Utilisation enregistrée");
+    $("#fIn").value = ""; $("#fOut").value = ""; $("#fPurpose").value = "";
+    const [usages] = await Promise.all([api("/api/usages"), loadQuotas()]);
+    state.usages = usages.map(normUsage); renderUsages();
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+});
+
+/* ---------- Navigation ---------- */
+document.querySelectorAll(".nav button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".nav button").forEach((x) => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + b.dataset.tab));
+}));
+
+/* ---------- Assistant IA ---------- */
+const store = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} } };
+const newId = () => "conv-" + Math.random().toString(36).slice(2, 8);
+$("#convId").value = store.get("pp-conv") || newId(); store.set("pp-conv", $("#convId").value);
+$("#convId").addEventListener("change", () => store.set("pp-conv", $("#convId").value.trim()));
+$("#newConv").addEventListener("click", () => { $("#convId").value = newId(); store.set("pp-conv", $("#convId").value); $("#log").innerHTML = ""; $("#hints").style.display = ""; toast("Nouvelle conversation démarrée"); });
+
+function setMode(m) { state.mode = m; $("#modeAsk").setAttribute("aria-pressed", m === "ask"); $("#modeStream").setAttribute("aria-pressed", m === "stream"); }
+$("#modeAsk").addEventListener("click", () => setMode("ask"));
+$("#modeStream").addEventListener("click", () => setMode("stream"));
+
+function addMsg(text, cls) {
+  const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text;
+  const log = $("#log"); log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+}
+
+function setBusy(b) { state.busy = b; $("#send").disabled = b; $("#q").disabled = b; if (!b) $("#q").focus(); }
+
+async function ask(question) {
+  const conversationId = $("#convId").value.trim() || newId();
+  $("#hints").style.display = "none";
+  addMsg(question, "user");
+  const bot = addMsg("", "bot typing");
+  setBusy(true);
+  try {
+    if (state.mode === "ask") {
+      const r = await api("/api/ai/ask", { method: "POST", body: JSON.stringify({ question, conversationId }) });
+      bot.textContent = typeof r === "string" ? r : (pick(r, "answer", "response", "content", "text") ?? JSON.stringify(r));
+      bot.classList.remove("typing"); setBusy(false);
+    } else {
+      const url = `${BASE}/api/ai/stream?question=${encodeURIComponent(question)}&conversationId=${encodeURIComponent(conversationId)}`;
+      const es = new EventSource(url); let got = false;
+      es.onmessage = (e) => { got = true; bot.textContent += e.data; $("#log").scrollTop = $("#log").scrollHeight; };
+      es.onerror = () => {   // fin du flux ou erreur : EventSource se reconnecterait, on ferme
+        es.close(); bot.classList.remove("typing");
+        if (!got) { bot.classList.add("err"); bot.textContent = "Le flux n’a rien renvoyé. Vérifiez qu’Ollama et le serveur MCP (port 8081) sont démarrés."; }
+        setBusy(false);
+      };
+    }
+  } catch (e) {
+    bot.classList.remove("typing"); bot.classList.add("err"); bot.textContent = e.message; setBusy(false);
+  }
+}
+
+$("#composer").addEventListener("submit", (ev) => {
+  ev.preventDefault(); const q = $("#q").value.trim(); if (!q || state.busy) return;
+  $("#q").value = ""; ask(q);
+});
+document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => { if (!state.busy) ask(c.textContent); }));
+
+loadAll();
+</script>
+</body>
+</html>
